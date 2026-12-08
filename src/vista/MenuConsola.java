@@ -41,9 +41,9 @@ import modelo.Reprogramacion;
 import modelo.Senia;
 import modelo.TipoAtencion;
 import modelo.Tratamiento;
-import modelo.VacunaAplicada;
 import modelo.Turno;
 import modelo.Vacuna;
+import modelo.VacunaAplicada;
 import modelo.Veterinario;
 import modelo.excepciones.EdadMinimaVacunaException;
 import modelo.excepciones.LoteVencidoException;
@@ -256,8 +256,17 @@ public class MenuConsola {
         if (turno == null) {
             return;
         }
+        Veterinario veterinarioDestino = turno.getVeterinario();
+        if (entrada.confirmar("¿Desea cambiar de veterinario? (actual: " + veterinarioDestino.getApellido() + ")")) {
+            Veterinario elegido = entrada.elegir("Nuevo veterinario", controlador.getVeterinarios(),
+                    MenuConsola::describirConHorarios);
+            if (elegido == null) {
+                return;
+            }
+            veterinarioDestino = elegido;
+        }
         LocalDateTime nueva = entrada.leerFechaHora("Nueva fecha y hora");
-        controlador.reprogramarTurno(turno, nueva);
+        controlador.reprogramarTurno(turno, veterinarioDestino, nueva);
         System.out.println("Turno reprogramado: " + describir(turno));
     }
 

@@ -27,6 +27,7 @@ public class PruebasAgenda {
         Prueba.correr("reprogramar un turno", PruebasAgenda::reprogramarTurno);
         Prueba.correr("una urgencia desplaza al turno común", PruebasAgenda::urgenciaDesplazaTurno);
         Prueba.correr("tres ausencias seguidas piden seña", PruebasAgenda::seniaPorAusencias);
+        Prueba.correr("reprogramar cambiando de veterinario", PruebasAgenda::reprogramarCambiandoVeterinario);
     }
 
     private static Veterinario veterinario() {
@@ -118,6 +119,53 @@ public class PruebasAgenda {
         t2.cancelar(LUNES_10.minusDays(1));
         Prueba.esperar(IllegalStateException.class, () -> v.reprogramarTurno(t2, LUNES_10.plusHours(5)),
                 "reprogramar un turno cancelado");
+    }
+
+    private static void reprogramarCambiandoVeterinario() throws Exception {
+        Veterinario vetOrigen = veterinario(); // atiende lunes 9:00 a 18:00
+        Veterinario vetDestino = new Veterinario(
+                "Carlos", "Díaz", "30222333", "11-6666", "MP456", "Cirugía");
+        vetDestino.agregarHorario(
+                new HorarioAtencion(DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(18, 0)));
+
+        Perro rex = perro();
+        LocalDateTime horarioOriginal = LUNES_10; // lunes 10:00
+        LocalDateTime horarioNuevo = LUNES_10.plusHours(2); // lunes 12:00
+
+        Turno turno = new Turno(rex, vetOrigen, horarioOriginal, TipoAtencion.CONSULTA_GENERAL);
+        vetOrigen.agendarTurno(turno);
+
+        // 1) Reprogramación válida cambiando de veterinario y horario
+        vetOrigen.reprogramarTurno(turno, vetDestino, horarioNuevo);
+        Prueba.afirmar(turno.getVeterinario() == vetDestino,
+                "el turno tendría que apuntar al nuevo veterinario");
+        Prueba.afirmar(turno.getFechaHora().equals(horarioNuevo),
+                "el turno tendría que tener el nuevo horario");
+        Prueba.afirmar(!vetOrigen.getAgenda().contains(turno),
+                "el turno ya no tendría que estar en la agenda del veterinario anterior");
+        Prueba.afirmar(vetDestino.getAgenda().contains(turno),
+                "el turno tendría que estar en la agenda del veterinario destino");
+        Prueba.afirmar(vetOrigen.estaDisponible(horarioOriginal, 30),
+                "el horario anterior en el veterinario de origen tendría que quedar libre");
+
+        // 2) Rechazo si el veterinario destino (vetOrigen) ya tiene un turno superpuesto
+        Perro otroPerro = new Perro("Misu", 4.0, "Común", "H", LocalDate.now().minusYears(1), "CHIP9", "chico");
+        LocalDateTime horarioOcupado = LUNES_10.plusHours(4); // lunes 14:00
+        Turno ocupadoEnDestino = new Turno(otroPerro, vetOrigen, horarioOcupado, TipoAtencion.CONSULTA_GENERAL);
+        vetOrigen.agendarTurno(ocupadoEnDestino);
+
+        Prueba.esperar(TurnoSuperpuestoException.class,
+                () -> vetDestino.reprogramarTurno(turno, vetOrigen, horarioOcupado),
+                "reprogramar a un horario ocupado en el otro veterinario");
+        Prueba.afirmar(turno.getVeterinario() == vetDestino && turno.getFechaHora().equals(horarioNuevo),
+                "si se rechaza por superposición, el turno no tendría que cambiar");
+        Prueba.afirmar(vetDestino.getAgenda().contains(turno) && !vetOrigen.getAgenda().contains(turno),
+                "las agendas tendrían que mantenerse consistentes tras un rechazo");
+                
+        // 3) Rechazo si el veterinario destino no atiende en el horario pedido
+        Prueba.esperar(TurnoSuperpuestoException.class,
+                () -> vetDestino.reprogramarTurno(turno, vetOrigen, LocalDateTime.of(2026, 11, 10, 10, 0)),
+                "reprogramar a un día que el veterinario no atiende");
     }
 
     private static void urgenciaDesplazaTurno() throws Exception {

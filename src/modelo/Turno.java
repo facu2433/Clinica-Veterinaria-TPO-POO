@@ -98,6 +98,18 @@ public class Turno implements Serializable {
         exigirProgramado("reprogramar");
         this.fechaHora = nuevaFechaHora;
     }
+/**
+     * Cambia el veterinario asignado a un turno programado. Package-private: el
+     * traslado entre agendas es responsabilidad de Veterinario.reprogramarTurno.
+     */
+    void cambiarVeterinario(Veterinario nuevoVeterinario) {
+        if (nuevoVeterinario == null) {
+            throw new IllegalArgumentException("El nuevo veterinario es obligatorio.");
+        }
+        exigirProgramado("cambiar de veterinario");
+        this.veterinario = nuevoVeterinario;
+    }
+
 
     private void exigirProgramado(String accion) {
         if (estado != Estado.PROGRAMADO) {

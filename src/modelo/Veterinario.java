@@ -103,16 +103,27 @@ public class Veterinario extends Persona {
         turno.getMascota().registrarTurno(turno);
     }
 
-    // ---- Reprogramación ------------------------------------------------------
+// ---- Reprogramación ------------------------------------------------------
 
     /**
-     * Mueve un turno programado a otro horario del mismo veterinario. Valida lo mismo que al
-     * asignar (horario de atención y superposición), sin contar el propio turno. El horario
-     * anterior queda libre.
+     * Mueve un turno programado a otro horario del mismo veterinario.
      */
     public void reprogramarTurno(Turno turno, LocalDateTime nuevaFechaHora) throws TurnoSuperpuestoException {
+        reprogramarTurno(turno, this, nuevaFechaHora);
+    }
+
+    /**
+     * Reprograma un turno a una nueva fecha/hora, pudiendo mantener el mismo veterinario
+     * o asignarlo a otro. Es atómica: si el destino no atiende o tiene superposición,
+     * ninguna agenda ni turno se modifica.
+     */
+    public void reprogramarTurno(Turno turno, Veterinario nuevoVeterinario, LocalDateTime nuevaFechaHora)
+            throws TurnoSuperpuestoException {
         if (turno == null || nuevaFechaHora == null) {
             throw new IllegalArgumentException("El turno y la nueva fecha y hora son obligatorios.");
+        }
+        if (nuevoVeterinario == null) {
+            throw new IllegalArgumentException("El nuevo veterinario es obligatorio.");
         }
         if (!agenda.contains(turno)) {
             throw new IllegalArgumentException("El turno no pertenece a la agenda de " + getApellido() + ".");
@@ -121,17 +132,36 @@ public class Veterinario extends Persona {
             throw new IllegalStateException(
                 "No se puede reprogramar un turno que está en estado " + turno.getEstado() + ".");
         }
-        if (!atiendeEn(nuevaFechaHora, turno.getDuracionMinutos())) {
-            throw new TurnoSuperpuestoException(
-                "El veterinario " + getApellido() + " no atiende en el horario pedido ("
-                + FORMATO.format(nuevaFechaHora) + ").");
+
+        int duracion = turno.getDuracionMinutos();
+        if (nuevoVeterinario == this) {
+            if (!atiendeEn(nuevaFechaHora, duracion)) {
+                throw new TurnoSuperpuestoException(
+                    "El veterinario " + getApellido() + " no atiende en el horario pedido ("
+                    + FORMATO.format(nuevaFechaHora) + ").");
+            }
+            if (haySuperposicion(nuevaFechaHora, nuevaFechaHora.plusMinutes(duracion), turno)) {
+                throw new TurnoSuperpuestoException(
+                    "El veterinario " + getApellido() + " ya tiene un turno superpuesto el "
+                    + FORMATO.format(nuevaFechaHora) + ".");
+            }
+            turno.reprogramar(nuevaFechaHora);
+        } else {
+            if (!nuevoVeterinario.atiendeEn(nuevaFechaHora, duracion)) {
+                throw new TurnoSuperpuestoException(
+                    "El veterinario " + nuevoVeterinario.getApellido() + " no atiende en el horario pedido ("
+                    + FORMATO.format(nuevaFechaHora) + ").");
+            }
+            if (!nuevoVeterinario.estaDisponible(nuevaFechaHora, duracion)) {
+                throw new TurnoSuperpuestoException(
+                    "El veterinario " + nuevoVeterinario.getApellido() + " ya tiene un turno superpuesto el "
+                    + FORMATO.format(nuevaFechaHora) + ".");
+            }
+            agenda.remove(turno);
+            turno.reprogramar(nuevaFechaHora);
+            turno.cambiarVeterinario(nuevoVeterinario);
+            nuevoVeterinario.agenda.add(turno);
         }
-        if (haySuperposicion(nuevaFechaHora, nuevaFechaHora.plusMinutes(turno.getDuracionMinutos()), turno)) {
-            throw new TurnoSuperpuestoException(
-                "El veterinario " + getApellido() + " ya tiene un turno superpuesto el "
-                + FORMATO.format(nuevaFechaHora) + ".");
-        }
-        turno.reprogramar(nuevaFechaHora);
     }
 
     // ---- Urgencias -----------------------------------------------------------

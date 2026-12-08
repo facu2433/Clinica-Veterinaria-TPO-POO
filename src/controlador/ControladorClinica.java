@@ -208,6 +208,17 @@ public class ControladorClinica {
         turno.getVeterinario().reprogramarTurno(turno, nuevaFechaHora);
         guardar();
     }
+    /**
+     * Reprograma un turno programado a una nueva fecha/hora y opcionalmente a otro veterinario,
+     * revalidando disponibilidad y superposición en el veterinario destino.
+     */
+    public void reprogramarTurno(Turno turno, Veterinario nuevoVeterinario, LocalDateTime nuevaFechaHora)
+            throws TurnoSuperpuestoException, IOException {
+        exigir(turno, "turno");
+        exigir(nuevoVeterinario, "nuevo veterinario");
+        turno.getVeterinario().reprogramarTurno(turno, nuevoVeterinario, nuevaFechaHora);
+        guardar();
+    }
 
     /** Designa al veterinario de guardia (solo uno a la vez: quita la guardia a los demás). */
     public void designarVeterinarioDeGuardia(Veterinario veterinario) throws IOException {
